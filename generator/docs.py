@@ -73,7 +73,7 @@ ITEM_CLASS = {"done": "tag green", "confirm": "tag amber", "provide": "tag blue"
 # textContent/value only. Answers persist in localStorage under the key the renderer puts on #fb-overview.
 FEEDBACK_SCRIPT = """(function(){
 var ov=document.getElementById('fb-overview');if(!ov)return;
-var L=JSON.parse(ov.getAttribute('data-fb-labels')),key=ov.getAttribute('data-fb-key');
+var L=JSON.parse(ov.getAttribute('data-fb-labels')),key=ov.getAttribute('data-fb-key')+'|'+location.pathname;
 var blocks=[].slice.call(document.querySelectorAll('.fb[data-fb]')),saved={};
 try{saved=JSON.parse(localStorage.getItem(key)||'{}')||{};}catch(e){}
 function read(b){var r=b.querySelector('input[type=radio]:checked'),c=b.querySelector('input[type=checkbox]'),
@@ -96,10 +96,10 @@ document.addEventListener('change',function(e){if(e.target.closest&&e.target.clo
 function text(){return [ov.getAttribute('data-fb-title')].concat(blocks.map(function(b){
 return b.getAttribute('data-title')+L.colon+(answer(b)||L.pending);})).join('\\n');}
 function show(box,t,msg){var out=box.querySelector('.fb-out'),m=box.querySelector('.fb-msg');
-out.hidden=false;out.value=t;m.textContent=msg;}
+out.hidden=false;out.value=t;m.textContent=msg;m.className='fb-msg'+(msg===L.copied?'':' fb-fail');}
 document.addEventListener('click',function(e){var btn=e.target.closest&&e.target.closest('.fb-copy');if(!btn)return;
 var box=btn.parentNode,t=text();function fallback(){show(box,t,L.copy_failed);var out=box.querySelector('.fb-out');
-out.focus();out.select();try{if(document.execCommand('copy'))show(box,t,L.copied);}catch(x){}}
+out.focus();out.select();out.setSelectionRange(0,t.length);try{if(document.execCommand('copy'))show(box,t,L.copied);}catch(x){}}
 if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(function(){show(box,t,L.copied);},fallback);
 else fallback();});
 update();
@@ -221,10 +221,11 @@ def _normalize_confirm(value: Any, field: str) -> dict[str, Any]:
     out = {
         "default": _optional_text(confirm.get("default", _MISSING), f"{field}.default"),
         "options": options,
-        "fill": _optional_text(confirm.get("fill", _MISSING), f"{field}.fill"),
-        "check": _optional_text(confirm.get("check", _MISSING), f"{field}.check"),
+        # present means non-blank, as in the schema
+        "fill": _required_text(confirm["fill"], f"{field}.fill") if "fill" in confirm else "",
+        "check": _required_text(confirm["check"], f"{field}.check") if "check" in confirm else "",
     }
-    if not (options or out["fill"].strip() or out["check"].strip()):
+    if not (options or out["fill"] or out["check"]):
         raise ReportValidationError(f"{field} needs options, fill or check")
     return out
 
@@ -331,7 +332,7 @@ def render_playbook(data: Mapping[str, Any], base_dir: Path | None = None) -> st
     labels = _labels(meta)
     feedback = [s for s in playbook["sections"] if s["confirm"]]
     parts = [
-        *_head(meta, _css(bool(feedback))),
+        *_head(meta, _css(any(s["status"] or s["image"] or s["details"] or s["confirm"] for s in playbook["sections"]))),
         "<body>",
         '<div class="page doc" data-template="playbook">',
         _superseded_banner(meta),
@@ -418,10 +419,12 @@ def _copy_box(labels: Mapping[str, str]) -> str:
 
 def _render_overview(playbook: Mapping[str, Any], feedback: list[Mapping[str, Any]], labels: Mapping[str, str]) -> str:
     meta = playbook["meta"]
-    key = "paged-report-feedback:" + "|".join((meta["title"], meta["date"], meta["version"]))
+    ids = ",".join(s["id"] for s in feedback)
+    key = "paged-report-feedback:" + "|".join((meta["client"], meta["project"], meta["title"], meta["date"], meta["version"], ids))
     copy_title = " ".join(v for v in (meta["title"], meta["date"]) if v)
     script_labels = {k: labels[k] for k in ("pending", "answered", "copied", "copy_failed", "sep", "colon")}
-    counts = {s: sum(1 for x in playbook["sections"] if x["status"] == s) for s in ITEM_STATUSES}
+    counts = {"done": sum(1 for x in playbook["sections"] if x["status"] == "done")}
+    counts.update({s: sum(1 for x in feedback if x["status"] == s) for s in ("confirm", "provide")})
     parts = [
         f'<section class="fb-overview" id="fb-overview" data-fb-key="{_escape(key)}" data-fb-title="{_escape(copy_title)}"'
         f' data-fb-labels="{_escape(json.dumps(script_labels, ensure_ascii=False))}">',

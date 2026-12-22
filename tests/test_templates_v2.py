@@ -417,6 +417,8 @@ class PlaybookFeedbackTests(unittest.TestCase):
             ("confirm", {"options": ["同意"], "extra": 1}),
             ("details", [{"body": "no title"}]),
             ("image", {"src": "https://cdn.example.com/a.png", "alt": "x"}),
+            ("confirm", {"options": ["同意"], "fill": "   "}),
+            ("confirm", {"options": ["同意"], "check": "  "}),
         ]
         for key, value in cases:
             data = copy.deepcopy(self.data)
@@ -430,6 +432,31 @@ class PlaybookFeedbackTests(unittest.TestCase):
         html = self.html(data)
         for label in ("Copy answers", "Needs your confirmation", "Default: ", "Overview"):
             self.assertIn(label, html)
+
+    def test_storage_key_separates_documents(self):
+        def key(data):
+            return re.search(r'data-fb-key="([^"]*)"', self.html(data)).group(1)
+
+        other_client = copy.deepcopy(self.data)
+        other_client["meta"]["client"] = "Another client"
+        other_items = copy.deepcopy(self.data)
+        other_items["sections"][2]["id"] = "another-item"
+        self.assertNotEqual(key(self.data), key(other_client))
+        self.assertNotEqual(key(self.data), key(other_items))
+        self.assertIn("+'|'+location.pathname", self.html())  # same document at another URL keeps its own answers
+
+    def test_feedback_css_without_confirm(self):
+        data = load("playbook-data.json")
+        data["sections"][0].update(status="done", details=[{"title": "出处", "body": "微信"}])
+        html = self.html(data)
+        self.assertIn(".fb-details", html.split("</style>")[0])
+        self.assertNotIn('id="fb-overview"', html)  # nothing to answer, so no overview or answer script
+        self.assertEqual(html.count("<script>"), 1)
+
+    def test_status_without_confirm_not_counted(self):
+        data = copy.deepcopy(self.data)
+        data["sections"][3]["status"] = "confirm"  # tag only, nothing to answer
+        self.assertRegex(self.html(data), r'<b data-fb-count="confirm">1</b>')
 
 
 if __name__ == "__main__":

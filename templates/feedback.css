@@ -48,6 +48,7 @@
 .fb-copy:hover { background: var(--accent-dark); }
 .fb-msg { margin: 10px 0 0; font-size: 14px; color: var(--green); }
 .fb-msg:empty { display: none; }
+.fb-msg.fb-fail { color: var(--red); }
 .fb-out { margin-top: 10px; font-size: 14px; }
 
 @media (max-width: 860px) {
