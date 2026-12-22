@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Playbook answer form (opt-in): section `status` (`done` / `confirm` / `provide` tag), `image` (one figure under the summary), `details` (folded fact cards) and `confirm` (default text, radio options, free text, checkbox). When any section has `confirm`, the page gets an overview with live counts, two "copy answers" buttons that build plain text for chat, and `localStorage` save. `templates/feedback.css` and the script are inlined only then; playbooks without these fields render unchanged.
+
 ## [2.0.1] - 2026-11-24
 
 ### Fixed

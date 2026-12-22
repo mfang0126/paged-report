@@ -71,6 +71,27 @@ Shared `meta` fields for all templates: `language`, `title` (required), `client`
 - Sections may also hold any report `components` (table, checklist, callout, ...).
 - `image.src` is a local .png/.jpg/.gif/.webp path relative to the JSON file; the renderer inlines it. Remote image URLs are rejected.
 
+### Playbook answer form (opt-in)
+
+For a client page that lists what is done and what still needs an answer. All four section fields are optional; a playbook that uses none of them renders byte-for-byte as before.
+
+```json
+{
+  "id": "returns",
+  "title": "8. Returns and storage terms",
+  "status": "confirm",
+  "summary": "One-line conclusion first.",
+  "image": {"src": "shots/returns.jpg", "alt": "Returns line on About Us"},
+  "details": [{"title": "Source", "body": "13 Dec 17:42 chat file, item 8"}],
+  "confirm": {"default": "Returns 365 days", "options": ["Agree", "Correct terms below"], "fill": "Correct terms"}
+}
+```
+
+- `status`: `done` | `confirm` | `provide` → status tag under the title, and the overview counts.
+- `image`: one figure under the summary. `details`: unnumbered fact cards folded in a closed `<details>`.
+- `confirm`: needs at least one of `options` (radios), `fill` (text box), `check` (one checkbox). `default` is shown as text and is never pre-selected, so an item counts as answered only after the reader picks, ticks or types.
+- Any section with `confirm` adds an overview at the top of the main column (done count, live "to confirm" / "files to send" counts, each open item's state) and a "copy answers" button at the top and bottom. Copy produces plain text: the page title, then one line per item `title：answer` (unanswered items say 待确认). Answers are saved in `localStorage` keyed by title + date + version, so a refresh keeps them. No network, no backend; if the clipboard API is blocked the text is shown in a box to copy by hand.
+
 ### Portal minimal shape
 
 ```json

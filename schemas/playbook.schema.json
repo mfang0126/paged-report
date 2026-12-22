@@ -88,6 +88,28 @@
           "items": {
             "$ref": "#/$defs/step"
           }
+        },
+        "status": {
+          "enum": [
+            "done",
+            "confirm",
+            "provide"
+          ],
+          "description": "Item state tag; also feeds the answer-form overview counts."
+        },
+        "image": {
+          "$ref": "#/$defs/step/properties/image",
+          "description": "One figure shown under the summary."
+        },
+        "details": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          },
+          "description": "Unnumbered fact cards folded under a <details> (where, now, source, outcome)."
+        },
+        "confirm": {
+          "$ref": "#/$defs/confirm"
         }
       }
     },
@@ -147,6 +169,61 @@
         },
         "rollback": {
           "type": "string"
+        }
+      }
+    },
+    "confirm": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Opt-in answer block. Any section with confirm adds the overview, two copy buttons and localStorage save; without it the output is unchanged.",
+      "anyOf": [
+        {
+          "required": [
+            "options"
+          ],
+          "properties": {
+            "options": {
+              "minItems": 1
+            }
+          }
+        },
+        {
+          "required": [
+            "fill"
+          ]
+        },
+        {
+          "required": [
+            "check"
+          ]
+        }
+      ],
+      "properties": {
+        "default": {
+          "type": "string",
+          "description": "Default answer shown as text; never pre-selected."
+        },
+        "options": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?![\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$)[\\s\\S]+$"
+          },
+          "description": "Radio choices."
+        },
+        "fill": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?![\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$)[\\s\\S]+$",
+          "description": "Label of a free-text box."
+        },
+        "check": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?![\\u0009-\\u000d\\u001c-\\u001f\\u0020\\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]*$)[\\s\\S]+$",
+          "description": "Label of a single checkbox, e.g. 'sent in chat'."
         }
       }
     }

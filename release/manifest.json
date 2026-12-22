@@ -27,6 +27,7 @@
     "schemas/portal.schema.json",
     "templates/base.css",
     "templates/docs.css",
+    "templates/feedback.css",
     "templates/component-catalog.html",
     "examples/confirmation-data.json",
     "examples/playbook-data.json",

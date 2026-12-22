@@ -239,6 +239,7 @@ paged-report/
 ├── templates/
 │   ├── base.css           ← Shared design system (tokens, components, A4 print)
 │   ├── docs.css           ← Playbook + portal layer on top of base.css
+│   ├── feedback.css       ← Playbook answer form (inlined only when a section has confirm)
 │   └── component-catalog.html  ← Visual component reference
 ├── tests/
 │   ├── test_generator.py     ← Report renderer and validation tests (v1)
