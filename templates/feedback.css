@@ -1,0 +1,64 @@
+/* ============================================
+   Paged Report — playbook answer form (opt-in)
+   Inlined only when a section has "confirm"; documents without it are unchanged.
+   ============================================ */
+
+/* Overview: counts, per-item state, copy button */
+.fb-overview { margin: 0 0 56px; padding: 22px 24px; border: 1px solid var(--line); background: var(--soft); scroll-margin-top: 96px; }
+.fb-overview h2 { margin-top: 0; }
+.fb-counts { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 18px; }
+.fb-count { margin: 0; font-size: 15px; color: var(--muted); }
+.fb-count b { margin-right: 2px; font-size: 26px; font-weight: 650; color: var(--ink); }
+.fb-count.done b { color: var(--green); }
+.fb-count.confirm b { color: var(--amber); }
+.fb-count.provide b { color: var(--blue); }
+.fb-list { margin: 0 0 18px; padding-left: 0; list-style: none; }
+.fb-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin: 0; padding: 9px 0; border-top: 1px solid var(--line); font-size: 15px; line-height: 1.6; }
+.fb-list a { border: 0; }
+.fb-state { color: var(--amber); font-weight: 600; }
+.fb-state.fb-done { color: var(--green); font-weight: 500; }
+
+/* Item status tag and folded details */
+.fb-status { margin: -6px 0 12px; }
+.fb-details { margin: 18px 0 0; border-top: 1px solid var(--line); }
+.fb-details > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 650; color: var(--accent-dark); }
+.fb-details > summary:hover { color: var(--ink); }
+.fb-details .pb-steps { margin-top: 0; }
+.fb-fact { padding-left: 0; padding-top: 18px; padding-bottom: 20px; }
+.pb-section > figure { margin: 16px 0 0; }
+.pb-section > figure img { display: block; border: 1px solid var(--line); }
+.pb-section > figure figcaption { margin-top: 6px; font-size: 13px; color: var(--muted); }
+
+/* Answer block */
+.fb { margin: 20px 0 0; padding: 18px 20px; border: 1px solid var(--line); border-left: 4px solid var(--amber); background: #fbf7ed; }
+.fb-default { margin: 0 0 12px; }
+.fb-options { margin: 0 0 8px; padding: 0; border: 0; min-width: 0; }
+.fb-options legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fb-options label, .fb-check { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 10px 0; cursor: pointer; line-height: 1.6; }
+.fb input[type=radio], .fb input[type=checkbox] { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
+.fb-fill { display: block; margin: 8px 0 0; }
+.fb-fill span { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.fb textarea, .fb-out { display: block; box-sizing: border-box; width: 100%; padding: 9px 12px; font: inherit; font-size: 16px; line-height: 1.5; color: var(--ink); border: 1px solid var(--line); border-radius: 0; background: var(--paper); resize: vertical; }
+.fb textarea:focus, .fb-out:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+
+/* Copy */
+.fb-copybox { margin: 8px 0 0; }
+.doc-main > .fb-copybox { margin: 40px 0; }
+.fb-copy { min-height: 44px; padding: 9px 22px; font: inherit; font-size: 16px; font-weight: 650; color: #fff; background: var(--accent); border: 1px solid var(--accent); cursor: pointer; }
+.fb-copy:hover { background: var(--accent-dark); }
+.fb-msg { margin: 10px 0 0; font-size: 14px; color: var(--green); }
+.fb-msg:empty { display: none; }
+.fb-msg.fb-fail { color: var(--red); }
+.fb-out { margin-top: 10px; font-size: 14px; }
+
+@media (max-width: 860px) {
+  .fb-overview { padding: 18px 14px; }
+  .fb { padding: 14px; }
+  .fb-copy { width: 100%; }
+}
+
+@media print {
+  .fb-copybox { display: none !important; }
+  .fb-details::details-content { content-visibility: visible; display: block; }
+  .fb { page-break-inside: avoid; break-inside: avoid; }
+}

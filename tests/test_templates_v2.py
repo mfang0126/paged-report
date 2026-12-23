@@ -283,8 +283,10 @@ class SchemaDriftTests(unittest.TestCase):
         self.assertEqual(set(report["$defs"]["meta"]["properties"]), META_FIELDS)
         self.assertEqual(set(playbook["properties"]), {"template", "meta", "intent", "toc", "sections"})
         self.assertEqual(
-            set(playbook["$defs"]["section"]["properties"]), {"id", "title", "summary", "keywords", "components", "steps"}
+            set(playbook["$defs"]["section"]["properties"]),
+            {"id", "title", "summary", "keywords", "components", "steps", "status", "image", "details", "confirm"},
         )
+        self.assertEqual(set(playbook["$defs"]["confirm"]["properties"]), {"default", "options", "fill", "check"})
         self.assertEqual(
             set(playbook["$defs"]["step"]["properties"]),
             {"title", "path", "body", "image", "warning", "mistakes", "rollback"},
@@ -336,6 +338,125 @@ class CliTests(unittest.TestCase):
                 with self.subTest(name=name):
                     self.assertEqual(main([str(EXAMPLES / name), "-o", str(target)]), 0)
                     self.assertIn(marker, target.read_text(encoding="utf-8"))
+
+
+class PlaybookFeedbackTests(unittest.TestCase):
+    """Opt-in answer form: status tags, folded details, confirm blocks, overview, copy and local save."""
+
+    def setUp(self):
+        self.data = load("playbook-data.json")
+        uri = self.data["sections"][0]["steps"][0]["image"]["src"]
+        self.data["sections"][0].update(
+            status="done",
+            image={"src": uri, "alt": "现在的页面", "caption": "图 1"},
+            details=[{"title": "出处", "body": "12 月 13 日 17:42 微信"}],
+        )
+        self.data["sections"][1].update(
+            status="confirm",
+            confirm={"default": "退货 365 天", "options": ["同意", "填写正确条款"], "fill": "正确条款"},
+        )
+        self.data["sections"][2].update(status="provide", confirm={"check": "已在微信发了"})
+
+    def html(self, data=None):
+        return render_playbook(data or self.data, base_dir=EXAMPLES)
+
+    def test_off_by_default_and_old_output_unchanged(self):
+        html = render_playbook(load("playbook-data.json"), base_dir=EXAMPLES)
+        for marker in ("fb-overview", "fb-copy", "localStorage", ".fb-overview", "<details", "<input type=\"radio"):
+            self.assertNotIn(marker, html)
+        self.assertEqual(html.count("<script>"), 1)
+
+    def test_overview_counts_list_and_two_copy_buttons(self):
+        html = self.html()
+        self.assertIn('id="fb-overview"', html)
+        self.assertRegex(html, r'<p class="fb-count done"><b>1</b>')
+        self.assertRegex(html, r'<b data-fb-count="confirm">1</b>')
+        self.assertRegex(html, r'<b data-fb-count="provide">1</b>')
+        self.assertIn('<a href="#partial-refund">部分退款</a><span class="fb-state" data-fb-state="partial-refund">待确认</span>', html)
+        self.assertNotIn('data-fb-state="full-refund"', html)  # done items are not asked again
+        self.assertEqual(html.count('class="fb-copy"'), 2)
+        self.assertLess(html.index('id="fb-overview"'), html.index('class="pb-section"'))
+        self.assertEqual(html.count("<script>"), 1)  # QA allows a playbook exactly one inline script
+        for needle in ("localStorage.setItem", "navigator.clipboard", "execCommand('copy')", "paged-report-feedback:"):
+            self.assertIn(needle, html)
+
+    def test_confirm_block_controls(self):
+        html = self.html()
+        self.assertIn('<div class="fb" data-fb="partial-refund" data-kind="confirm"', html)
+        self.assertIn('<input type="radio" name="fb-partial-refund" value="同意">', html)
+        self.assertIn('<input type="radio" name="fb-partial-refund" value="填写正确条款">', html)
+        self.assertIn('<label class="fb-fill"><span>正确条款</span><textarea', html)
+        self.assertIn('<p class="fb-default"><strong>默认答案：</strong>退货 365 天</p>', html)
+        self.assertIn('<label class="fb-check"><input type="checkbox"><span>已在微信发了</span></label>', html)
+        self.assertNotIn(" checked", html.split("<body>")[1].split("<script>")[0])  # a default is shown, never pre-selected
+
+    def test_status_image_and_folded_details(self):
+        html = self.html()
+        self.assertIn('<p class="fb-status"><span class="tag green">已完成</span></p>', html)
+        self.assertIn('<span class="tag amber">待客户确认</span>', html)
+        self.assertIn('<span class="tag blue">待客户提供资料</span>', html)
+        self.assertIn('<figure><img src="data:image/png;base64,', html)
+        self.assertIn('<details class="fb-details"><summary>展开细节</summary>', html)
+        self.assertNotIn("<details class=\"fb-details\" open", html)
+        self.assertIn('<li class="pb-step fb-fact"><h3>出处</h3>', html)
+
+    def test_text_is_escaped(self):
+        data = copy.deepcopy(self.data)
+        data["sections"][1]["title"] = XSS
+        data["sections"][1]["confirm"] = {"default": XSS, "options": [XSS], "fill": XSS, "check": XSS}
+        html = self.html(data)
+        self.assertNotIn("<script>alert", html)
+        self.assertIn('value="&lt;script&gt;alert(1)&lt;/script&gt;&quot;&#x27;&amp;"', html)
+
+    def test_invalid_input_rejected(self):
+        cases = [
+            ("status", "maybe"),
+            ("confirm", {}),
+            ("confirm", {"default": "only a default"}),
+            ("confirm", {"options": ["同意", "同意"]}),
+            ("confirm", {"options": ["同意"], "extra": 1}),
+            ("details", [{"body": "no title"}]),
+            ("image", {"src": "https://cdn.example.com/a.png", "alt": "x"}),
+            ("confirm", {"options": ["同意"], "fill": "   "}),
+            ("confirm", {"options": ["同意"], "check": "  "}),
+        ]
+        for key, value in cases:
+            data = copy.deepcopy(self.data)
+            data["sections"][1][key] = value
+            with self.subTest(key=key, value=value), self.assertRaises(ReportValidationError):
+                self.html(data)
+
+    def test_english_labels(self):
+        data = copy.deepcopy(self.data)
+        data["meta"]["language"] = "en"
+        html = self.html(data)
+        for label in ("Copy answers", "Needs your confirmation", "Default: ", "Overview"):
+            self.assertIn(label, html)
+
+    def test_storage_key_separates_documents(self):
+        def key(data):
+            return re.search(r'data-fb-key="([^"]*)"', self.html(data)).group(1)
+
+        other_client = copy.deepcopy(self.data)
+        other_client["meta"]["client"] = "Another client"
+        other_items = copy.deepcopy(self.data)
+        other_items["sections"][2]["id"] = "another-item"
+        self.assertNotEqual(key(self.data), key(other_client))
+        self.assertNotEqual(key(self.data), key(other_items))
+        self.assertIn("+'|'+location.pathname", self.html())  # same document at another URL keeps its own answers
+
+    def test_feedback_css_without_confirm(self):
+        data = load("playbook-data.json")
+        data["sections"][0].update(status="done", details=[{"title": "出处", "body": "微信"}])
+        html = self.html(data)
+        self.assertIn(".fb-details", html.split("</style>")[0])
+        self.assertNotIn('id="fb-overview"', html)  # nothing to answer, so no overview or answer script
+        self.assertEqual(html.count("<script>"), 1)
+
+    def test_status_without_confirm_not_counted(self):
+        data = copy.deepcopy(self.data)
+        data["sections"][3]["status"] = "confirm"  # tag only, nothing to answer
+        self.assertRegex(self.html(data), r'<b data-fb-count="confirm">1</b>')
 
 
 if __name__ == "__main__":
